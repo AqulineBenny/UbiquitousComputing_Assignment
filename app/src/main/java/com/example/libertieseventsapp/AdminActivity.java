@@ -1,3 +1,4 @@
+
 package com.example.libertieseventsapp;
 
 import android.app.AlertDialog;
@@ -38,50 +39,10 @@ public class AdminActivity extends AppCompatActivity {
         Button addEvent = findViewById(R.id.buttonAddEvent);
         Button addService = findViewById(R.id.buttonAddService);
         Button createSurvey = findViewById(R.id.buttonCreateSurvey);
-        Button importEvents = findViewById(R.id.buttonImportEvents);
 
         addEvent.setOnClickListener(v -> showAddEventDialog());
         addService.setOnClickListener(v -> showAddServiceDialog());
         createSurvey.setOnClickListener(v -> showCreateSurveyDialog());
-
-        importEvents.setOnClickListener(v -> {
-
-            new AlertDialog.Builder(this)
-                    .setTitle("Import Events")
-                    .setMessage("Import the supplied community events into Firebase?")
-                    .setPositiveButton("Import", (dialog, which) -> {
-
-                        EventImportHelper.importOriginalJson(
-                                this,
-                                new EventImportHelper.ImportListener() {
-
-                                    @Override
-                                    public void onComplete(int count) {
-                                        runOnUiThread(() ->
-                                                Toast.makeText(
-                                                        AdminActivity.this,
-                                                        count + " events imported.",
-                                                        Toast.LENGTH_LONG
-                                                ).show()
-                                        );
-                                    }
-
-                                    @Override
-                                    public void onError(String message) {
-                                        runOnUiThread(() ->
-                                                Toast.makeText(
-                                                        AdminActivity.this,
-                                                        "Import failed: " + message,
-                                                        Toast.LENGTH_LONG
-                                                ).show()
-                                        );
-                                    }
-                                }
-                        );
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
-        });
 
         checkAdminPermission();
     }
@@ -123,6 +84,7 @@ public class AdminActivity extends AppCompatActivity {
                                 "Could not verify administrator access.",
                                 Toast.LENGTH_LONG
                         ).show();
+
                         finish();
                     }
                 });
@@ -175,9 +137,18 @@ public class AdminActivity extends AppCompatActivity {
                         return;
                     }
 
-                    Map<String, Object> event = new HashMap<>();
-
                     String id = database.child("events").push().getKey();
+
+                    if (id == null) {
+                        Toast.makeText(
+                                this,
+                                "Could not create event ID.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+
+                    Map<String, Object> event = new HashMap<>();
 
                     event.put("eventId", id);
                     event.put("title", title.getText().toString().trim());
@@ -192,10 +163,16 @@ public class AdminActivity extends AppCompatActivity {
                     event.put("createdAt", ServerValue.TIMESTAMP);
 
                     try {
-                        event.put("latitude",
-                                Double.parseDouble(latitude.getText().toString()));
-                        event.put("longitude",
-                                Double.parseDouble(longitude.getText().toString()));
+                        event.put(
+                                "latitude",
+                                Double.parseDouble(latitude.getText().toString())
+                        );
+
+                        event.put(
+                                "longitude",
+                                Double.parseDouble(longitude.getText().toString())
+                        );
+
                     } catch (NumberFormatException e) {
                         event.put("latitude", 0.0);
                         event.put("longitude", 0.0);
@@ -252,6 +229,15 @@ public class AdminActivity extends AppCompatActivity {
                     }
 
                     String id = database.child("services").push().getKey();
+
+                    if (id == null) {
+                        Toast.makeText(
+                                this,
+                                "Could not create service ID.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
 
                     Map<String, Object> service = new HashMap<>();
 
@@ -311,6 +297,15 @@ public class AdminActivity extends AppCompatActivity {
                     }
 
                     String id = database.child("surveys").push().getKey();
+
+                    if (id == null) {
+                        Toast.makeText(
+                                this,
+                                "Could not create survey ID.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
 
                     Map<String, Object> survey = new HashMap<>();
 

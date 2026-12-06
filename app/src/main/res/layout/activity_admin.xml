@@ -41,14 +41,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Create survey"
-            android:textAllCaps="false"
-            android:layout_marginBottom="12dp" />
-
-        <Button
-            android:id="@+id/buttonImportEvents"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Import supplied events"
             android:textAllCaps="false" />
 
     </LinearLayout>

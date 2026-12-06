@@ -9,6 +9,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -34,7 +35,11 @@ public class MyAccountFragment extends Fragment {
     private TextView roleText;
     private Button adminButton;
 
+    private ListView subscriptionList;
+
     private final ArrayList<String> subscriptions = new ArrayList<>();
+    private final ArrayList<String> subscriptionEventIds = new ArrayList<>();
+
     private ArrayAdapter<String> subscriptionAdapter;
 
     private DatabaseReference userRef;
@@ -57,21 +62,33 @@ public class MyAccountFragment extends Fragment {
         roleText = view.findViewById(R.id.textAccountRole);
         adminButton = view.findViewById(R.id.buttonAdminDashboard);
 
-        ListView subscriptionList =
-                view.findViewById(R.id.listMySubscriptions);
+        subscriptionList = view.findViewById(R.id.listMySubscriptions);
 
         subscriptionAdapter = new ArrayAdapter<>(
                 requireContext(),
                 android.R.layout.simple_list_item_1,
-                subscriptions);
+                subscriptions
+        );
 
         subscriptionList.setAdapter(subscriptionAdapter);
+
+        subscriptionList.setOnItemClickListener((parent, itemView, position, id) -> {
+
+            if (position < 0 || position >= subscriptionEventIds.size()) {
+                return;
+            }
+
+            String eventId = subscriptionEventIds.get(position);
+
+            openSubscribedEvent(eventId);
+        });
 
         FirebaseUser currentUser =
                 FirebaseAuth.getInstance().getCurrentUser();
 
         if (currentUser != null) {
             emailText.setText(currentUser.getEmail());
+
             loadProfile(currentUser.getUid());
             loadSubscriptions(currentUser.getUid());
         }
@@ -83,6 +100,7 @@ public class MyAccountFragment extends Fragment {
         Button logout = view.findViewById(R.id.buttonLogout);
 
         logout.setOnClickListener(v -> {
+
             FirebaseAuth.getInstance().signOut();
 
             Intent intent = new Intent(
@@ -99,13 +117,20 @@ public class MyAccountFragment extends Fragment {
     }
 
     private void loadProfile(String uid) {
+
         userRef = FirebaseDatabase.getInstance(databaseUrl)
                 .getReference("users")
                 .child(uid);
 
         userListener = new ValueEventListener() {
+
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+
+                if (!isAdded()) {
+                    return;
+                }
+
                 String name = snapshot.child("name")
                         .getValue(String.class);
 
@@ -133,67 +158,189 @@ public class MyAccountFragment extends Fragment {
             }
 
             @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
+            public void onCancelled(@NonNull DatabaseError error) {
+            }
         };
 
         userRef.addValueEventListener(userListener);
     }
 
     private void loadSubscriptions(String uid) {
+
         subscriptionsRef = FirebaseDatabase.getInstance(databaseUrl)
                 .getReference("subscriptions")
                 .child(uid);
 
         subscriptionsListener = new ValueEventListener() {
+
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+
+                if (!isAdded()) {
+                    return;
+                }
+
                 subscriptions.clear();
+                subscriptionEventIds.clear();
+
+                if (!snapshot.hasChildren()) {
+                    subscriptions.add(
+                            "You have not subscribed to any events yet.");
+
+                    subscriptionAdapter.notifyDataSetChanged();
+                    return;
+                }
 
                 for (DataSnapshot child : snapshot.getChildren()) {
+
                     String eventId = child.getKey();
 
                     if (eventId != null) {
                         loadEventName(eventId);
                     }
                 }
-
-                if (!snapshot.hasChildren()) {
-                    subscriptions.add("You have not subscribed to any events yet.");
-                    subscriptionAdapter.notifyDataSetChanged();
-                }
             }
 
             @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
+            public void onCancelled(@NonNull DatabaseError error) {
+                if (isAdded()) {
+                    Toast.makeText(
+                            requireContext(),
+                            "Could not load your subscriptions.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+            }
         };
 
         subscriptionsRef.addValueEventListener(subscriptionsListener);
     }
 
     private void loadEventName(String eventId) {
+
         FirebaseDatabase.getInstance(databaseUrl)
                 .getReference("events")
                 .child(eventId)
                 .get()
                 .addOnSuccessListener(snapshot -> {
+
+                    if (!isAdded()) {
+                        return;
+                    }
+
                     String title = snapshot.child("title")
                             .getValue(String.class);
 
-                    if (title == null) {
-                        title = eventId;
+                    if (title == null || title.trim().isEmpty()) {
+                        title = "Event details unavailable";
                     }
 
                     subscriptions.add("📅 " + title);
+                    subscriptionEventIds.add(eventId);
+
                     subscriptionAdapter.notifyDataSetChanged();
                 })
                 .addOnFailureListener(error -> {
-                    subscriptions.add("📅 " + eventId);
+
+                    if (!isAdded()) {
+                        return;
+                    }
+
+                    subscriptions.add("📅 Event details unavailable");
+                    subscriptionEventIds.add(eventId);
+
                     subscriptionAdapter.notifyDataSetChanged();
+                });
+    }
+
+    private void openSubscribedEvent(String eventId) {
+
+        FirebaseDatabase.getInstance(databaseUrl)
+                .getReference("events")
+                .child(eventId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (!isAdded()) {
+                        return;
+                    }
+
+                    if (!snapshot.exists()) {
+                        Toast.makeText(
+                                requireContext(),
+                                "This event is no longer available.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
+
+                    String title = snapshot.child("title")
+                            .getValue(String.class);
+
+                    String description = snapshot.child("description")
+                            .getValue(String.class);
+
+                    String category = snapshot.child("category")
+                            .getValue(String.class);
+
+                    String venueName = snapshot.child("venueName")
+                            .getValue(String.class);
+
+                    String address = snapshot.child("address")
+                            .getValue(String.class);
+
+                    String start = snapshot.child("start")
+                            .getValue(String.class);
+
+                    String area = snapshot.child("area")
+                            .getValue(String.class);
+
+                    Double latitude = snapshot.child("latitude")
+                            .getValue(Double.class);
+
+                    Double longitude = snapshot.child("longitude")
+                            .getValue(Double.class);
+
+                    Boolean isFree = snapshot.child("isFree")
+                            .getValue(Boolean.class);
+
+                    Intent intent = new Intent(
+                            requireContext(),
+                            DetailsActivity.class
+                    );
+
+                    intent.putExtra("eventId", eventId);
+                    intent.putExtra("title", title);
+                    intent.putExtra("description", description);
+                    intent.putExtra("category", category);
+                    intent.putExtra("venueName", venueName);
+                    intent.putExtra("address", address);
+                    intent.putExtra("start", start);
+                    intent.putExtra("area", area);
+                    intent.putExtra("latitude",
+                            latitude == null ? 0.0 : latitude);
+                    intent.putExtra("longitude",
+                            longitude == null ? 0.0 : longitude);
+                    intent.putExtra("isFree",
+                            isFree == null || isFree);
+
+                    startActivity(intent);
+                })
+                .addOnFailureListener(error -> {
+
+                    if (isAdded()) {
+                        Toast.makeText(
+                                requireContext(),
+                                "Could not open event details.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
                 });
     }
 
     @Override
     public void onDestroyView() {
+
         if (userRef != null && userListener != null) {
             userRef.removeEventListener(userListener);
         }
