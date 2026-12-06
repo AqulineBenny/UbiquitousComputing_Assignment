@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="#F7F8FA"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -12,37 +14,42 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Admin Dashboard"
+            android:text="Admin dashboard"
             android:textSize="26sp"
             android:textStyle="bold"
-            android:paddingBottom="20dp" />
+            android:textColor="#202A25"
+            android:layout_marginBottom="20dp" />
 
         <Button
             android:id="@+id/buttonAddEvent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Add Community Event" />
+            android:text="Add community event"
+            android:textAllCaps="false"
+            android:layout_marginBottom="12dp" />
 
         <Button
             android:id="@+id/buttonAddService"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Add Community Service"
-            android:layout_marginTop="10dp" />
+            android:text="Add community service"
+            android:textAllCaps="false"
+            android:layout_marginBottom="12dp" />
 
         <Button
             android:id="@+id/buttonCreateSurvey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Create Community Survey"
-            android:layout_marginTop="10dp" />
+            android:text="Create survey"
+            android:textAllCaps="false"
+            android:layout_marginBottom="12dp" />
 
         <Button
             android:id="@+id/buttonImportEvents"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Import Supplied Events Dataset"
-            android:layout_marginTop="10dp" />
+            android:text="Import supplied events"
+            android:textAllCaps="false" />
 
     </LinearLayout>
 </ScrollView>

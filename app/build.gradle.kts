@@ -1,3 +1,4 @@
+
 plugins {
     alias(libs.plugins.android.application)
     id("com.google.gms.google-services")
@@ -5,6 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.libertieseventsapp"
+
     compileSdk {
         version = release(37)
     }
@@ -39,14 +41,13 @@ dependencies {
     implementation(libs.constraintlayout)
     implementation(libs.material)
 
-    // Firebase BoM manages compatible Firebase library versions
+    // Firebase
     implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
-
-    // Firebase Authentication
     implementation("com.google.firebase:firebase-auth")
-
-    // Firebase Realtime Database
     implementation("com.google.firebase:firebase-database")
+
+    // OpenStreetMap-compatible MapLibre SDK
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F7F8FA">
+
+    <org.maplibre.android.maps.MapView
+        android:id="@+id/mapView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:background="#F7F8FA">
+
+        <EditText
+            android:id="@+id/editMapSearch"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_search"
+            android:hint="Search events or locations"
+            android:padding="12dp"
+            android:singleLine="true"
+            android:inputType="text" />
+
+        <Spinner
+            android:id="@+id/spinnerMapCategory"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_search" />
+
+        <Button
+            android:id="@+id/buttonMapScope"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:text="Show all events"
+            android:textAllCaps="false"
+            android:layout_marginTop="8dp" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/mapEventPreview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:layout_margin="12dp"
+        android:background="@drawable/bg_card"
+        android:elevation="8dp">
+
+        <TextView
+            android:id="@+id/textMapEventTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Select an event pin"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="#202A25" />
+
+        <TextView
+            android:id="@+id/textMapEventLocation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Event location"
+            android:textColor="#66736B"
+            android:layout_marginTop="4dp" />
+
+        <Button
+            android:id="@+id/buttonMapEventDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="View event details"
+            android:textAllCaps="false"
+            android:layout_marginTop="8dp" />
+
+    </LinearLayout>
+
+</FrameLayout>

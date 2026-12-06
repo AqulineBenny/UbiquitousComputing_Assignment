@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="#F7F8FA">
 
     <FrameLayout
         android:id="@+id/fragmentContainer"
@@ -15,6 +16,9 @@
         android:id="@+id/bottomNavigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="#FFFFFF"
+        app:itemIconTint="#477B68"
+        app:itemTextColor="#477B68"
         app:labelVisibilityMode="labeled" />
 
 </LinearLayout>

@@ -2,7 +2,9 @@ package com.example.libertieseventsapp;
 
 import android.os.Bundle;
 import android.view.Menu;
+import android.view.MenuItem;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 
@@ -20,45 +22,52 @@ public class MainActivity extends AppCompatActivity {
         bottomNavigation = findViewById(R.id.bottomNavigation);
 
         Menu menu = bottomNavigation.getMenu();
+        menu.clear();
 
-        // BottomNavigationView supports a maximum of five items.
-        menu.add(Menu.NONE, 1, Menu.NONE, "Discover");
-        menu.add(Menu.NONE, 2, Menu.NONE, "Calendar");
-        menu.add(Menu.NONE, 3, Menu.NONE, "Map");
-        menu.add(Menu.NONE, 4, Menu.NONE, "Services");
-        menu.add(Menu.NONE, 5, Menu.NONE, "Account");
+        menu.add(Menu.NONE, 1, Menu.NONE, "Home")
+                .setIcon(android.R.drawable.ic_menu_view);
+
+        menu.add(Menu.NONE, 2, Menu.NONE, "Calendar")
+                .setIcon(android.R.drawable.ic_menu_month);
+
+        menu.add(Menu.NONE, 3, Menu.NONE, "Map")
+                .setIcon(android.R.drawable.ic_dialog_map);
+
+        menu.add(Menu.NONE, 4, Menu.NONE, "Services")
+                .setIcon(android.R.drawable.ic_menu_agenda);
+
+        menu.add(Menu.NONE, 5, Menu.NONE, "Profile")
+                .setIcon(android.R.drawable.ic_menu_myplaces);
 
         bottomNavigation.setOnItemSelectedListener(item -> {
-
-            Fragment selectedFragment;
-
-            int id = item.getItemId();
-
-            if (id == 1) {
-                selectedFragment = new DiscoverFragment();
-            } else if (id == 2) {
-                selectedFragment = new CalendarFragment();
-            } else if (id == 3) {
-                selectedFragment = new MapFragment();
-            } else if (id == 4) {
-                selectedFragment = new ServicesFragment();
-            } else if (id == 5) {
-                selectedFragment = new MyAccountFragment();
-            } else {
-                return false;
-            }
-
-            getSupportFragmentManager()
-                    .beginTransaction()
-                    .replace(R.id.fragmentContainer, selectedFragment)
-                    .commit();
-
+            openTab(item.getItemId());
             return true;
         });
 
         if (savedInstanceState == null) {
             bottomNavigation.setSelectedItemId(1);
         }
+    }
+
+    private void openTab(int itemId) {
+        Fragment fragment;
+
+        if (itemId == 1) {
+            fragment = new DiscoverFragment();
+        } else if (itemId == 2) {
+            fragment = new CalendarFragment();
+        } else if (itemId == 3) {
+            fragment = new MapFragment();
+        } else if (itemId == 4) {
+            fragment = new ServicesFragment();
+        } else {
+            fragment = new MyAccountFragment();
+        }
+
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.fragmentContainer, fragment)
+                .commit();
     }
 
     public void openFragment(Fragment fragment) {

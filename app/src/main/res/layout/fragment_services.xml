@@ -3,27 +3,40 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:background="#F7F8FA"
     android:padding="16dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Community Services"
-        android:textSize="24sp"
+        android:text="Community services"
+        android:textSize="25sp"
         android:textStyle="bold"
-        android:paddingBottom="12dp" />
+        android:textColor="#202A25" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Support and resources in your community"
+        android:textColor="#77817C"
+        android:textSize="14sp"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="15dp" />
 
     <Button
         android:id="@+id/buttonOpenSurveys"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="View Community Surveys" />
+        android:text="Community surveys"
+        android:textAllCaps="false" />
 
     <ListView
         android:id="@+id/listServices"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:dividerHeight="8dp" />
+        android:layout_marginTop="12dp"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="12dp" />
 
 </LinearLayout>
