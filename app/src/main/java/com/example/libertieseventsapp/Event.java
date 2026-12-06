@@ -16,7 +16,7 @@ public class Event {
     private double latitude;
     private double longitude;
 
-    // Required empty constructor for Firebase
+
     public Event() {
     }
 

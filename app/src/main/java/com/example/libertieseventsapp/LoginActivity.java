@@ -37,7 +37,7 @@ public class LoginActivity extends AppCompatActivity {
         // Initialise Firebase Authentication
         mAuth = FirebaseAuth.getInstance();
 
-        // Connect to the correct Firebase Realtime Database
+        // Connect to the Firebase Realtime Database
         usersRef = FirebaseDatabase.getInstance(
                 "https://libertieseventsapp-default-rtdb.europe-west1.firebasedatabase.app"
         ).getReference("users");

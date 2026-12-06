@@ -13,8 +13,6 @@ import java.util.TimeZone;
 
 public class EventReminderScheduler {
 
-    // Schedule a reminder 24 hours before the event.
-    // If the event is less than 24 hours away, use one hour before.
     public static boolean scheduleReminder(
             Context context,
             String eventId,
@@ -35,13 +33,10 @@ public class EventReminderScheduler {
 
         long reminderTime = eventDate.getTime() - (24 * 60 * 60 * 1000L);
 
-        // If the 24-hour reminder time has passed, try one hour before.
         if (reminderTime <= currentTime) {
             reminderTime = eventDate.getTime() - (60 * 60 * 1000L);
         }
 
-        // Do not schedule reminders for events that have already started
-        // or are less than one hour away.
         if (reminderTime <= currentTime) {
             return false;
         }
@@ -67,7 +62,6 @@ public class EventReminderScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        // Inexact alarm: does not require special exact-alarm permission.
         alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 reminderTime,
@@ -77,7 +71,6 @@ public class EventReminderScheduler {
         return true;
     }
 
-    // Cancel a previously scheduled reminder.
     public static void cancelReminder(Context context, String eventId) {
 
         if (eventId == null) {
@@ -110,7 +103,6 @@ public class EventReminderScheduler {
         return eventId.hashCode() & 0x7fffffff;
     }
 
-    // Accept the date formats used by the event creation screen.
     private static Date parseEventDate(String value) {
 
         String[] formats = {
@@ -150,7 +142,6 @@ public class EventReminderScheduler {
                 }
 
             } catch (Exception e) {
-                // Try the next supported date format.
             }
         }
 

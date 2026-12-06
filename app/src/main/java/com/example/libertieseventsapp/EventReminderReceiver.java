@@ -26,7 +26,6 @@ public class EventReminderReceiver extends BroadcastReceiver {
 
         createNotificationChannel(context);
 
-        // Android 13 and later require notification permission.
         if (Build.VERSION.SDK_INT >= 33) {
 
             if (context.checkSelfPermission(

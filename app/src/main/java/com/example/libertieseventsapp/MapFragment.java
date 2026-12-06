@@ -309,7 +309,7 @@ public class MapFragment extends Fragment {
         eventsRef.addValueEventListener(eventsListener);
     }
 
-    // Turn the near-me filter on or off.
+
     private void toggleNearMe() {
 
         if (nearMeEnabled) {
