@@ -9,6 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Search and category filters -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -21,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:background="@drawable/bg_search"
-            android:hint="Search events or locations"
+            android:hint="Search events, venues or areas"
             android:padding="12dp"
             android:singleLine="true"
             android:inputType="text" />
@@ -33,16 +34,9 @@
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_search" />
 
-        <Button
-            android:id="@+id/buttonMapScope"
-            android:layout_width="wrap_content"
-            android:layout_height="42dp"
-            android:text="Show all events"
-            android:textAllCaps="false"
-            android:layout_marginTop="8dp" />
-
     </LinearLayout>
 
+    <!-- Selected event preview -->
     <LinearLayout
         android:id="@+id/mapEventPreview"
         android:layout_width="match_parent"

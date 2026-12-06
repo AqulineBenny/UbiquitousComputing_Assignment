@@ -3,6 +3,8 @@ package com.example.libertieseventsapp;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,7 +12,6 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Spinner;
-
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -43,25 +44,23 @@ public class MapFragment extends Fragment {
 
     private MapView mapView;
     private MapLibreMap map;
+
     private DatabaseReference eventsRef;
     private ValueEventListener eventsListener;
 
-    // Connects each MapLibre marker to its event.
     private final Map<Marker, Event> markerEvents = new HashMap<>();
 
     private final ArrayList<Event> events = new ArrayList<>();
     private final ArrayList<Event> visibleEvents = new ArrayList<>();
-    private final ArrayList<Marker> markers = new ArrayList<>();
 
     private EditText search;
     private Spinner categorySpinner;
-    private Button scopeButton;
+
     private TextView previewTitle;
     private TextView previewLocation;
     private Button detailsButton;
 
     private Event selectedEvent;
-    private boolean showAll = true;
 
     private final String[] categories = {
             "All categories",
@@ -85,35 +84,42 @@ public class MapFragment extends Fragment {
         MapLibre.getInstance(requireContext());
 
         View view = inflater.inflate(
-                R.layout.fragment_map, container, false);
+                R.layout.fragment_map,
+                container,
+                false
+        );
 
         mapView = view.findViewById(R.id.mapView);
         search = view.findViewById(R.id.editMapSearch);
         categorySpinner = view.findViewById(R.id.spinnerMapCategory);
-        scopeButton = view.findViewById(R.id.buttonMapScope);
+
         previewTitle = view.findViewById(R.id.textMapEventTitle);
         previewLocation = view.findViewById(R.id.textMapEventLocation);
         detailsButton = view.findViewById(R.id.buttonMapEventDetails);
 
-        ArrayAdapter<String> spinnerAdapter =
-                new ArrayAdapter<>(
-                        requireContext(),
-                        android.R.layout.simple_spinner_item,
-                        categories);
+        // Set up category dropdown.
+        ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
+                requireContext(),
+                android.R.layout.simple_spinner_item,
+                categories
+        );
 
         spinnerAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item);
+                android.R.layout.simple_spinner_dropdown_item
+        );
 
         categorySpinner.setAdapter(spinnerAdapter);
 
         categorySpinner.setOnItemSelectedListener(
                 new android.widget.AdapterView.OnItemSelectedListener() {
+
                     @Override
                     public void onItemSelected(
                             android.widget.AdapterView<?> parent,
                             View row,
                             int position,
                             long id) {
+
                         updateMarkers();
                     }
 
@@ -121,32 +127,33 @@ public class MapFragment extends Fragment {
                     public void onNothingSelected(
                             android.widget.AdapterView<?> parent) {
                     }
-                });
+                }
+        );
 
-        search.addTextChangedListener(new android.text.TextWatcher() {
+        // Search updates the map as the user types.
+        search.addTextChangedListener(new TextWatcher() {
+
             @Override
             public void beforeTextChanged(
-                    CharSequence s, int start, int count, int after) {
+                    CharSequence s,
+                    int start,
+                    int count,
+                    int after) {
             }
 
             @Override
             public void onTextChanged(
-                    CharSequence s, int start, int before, int count) {
+                    CharSequence s,
+                    int start,
+                    int before,
+                    int count) {
+
                 updateMarkers();
             }
 
             @Override
-            public void afterTextChanged(android.text.Editable s) {
+            public void afterTextChanged(Editable s) {
             }
-        });
-
-        scopeButton.setOnClickListener(v -> {
-            showAll = !showAll;
-
-            scopeButton.setText(
-                    showAll ? "Show nearby events" : "Show all events");
-
-            updateMarkers();
         });
 
         detailsButton.setOnClickListener(v -> openSelectedEvent());
@@ -154,21 +161,27 @@ public class MapFragment extends Fragment {
         mapView.onCreate(savedInstanceState);
 
         mapView.getMapAsync(mapLibreMap -> {
+
             map = mapLibreMap;
 
             map.setStyle(
                     "https://tiles.openfreemap.org/styles/liberty",
                     style -> {
+
                         map.animateCamera(
                                 CameraUpdateFactory.newLatLngZoom(
                                         new LatLng(53.3390, -6.2760),
-                                        11.0));
+                                        11.0
+                                )
+                        );
 
                         updateMarkers();
-                    });
+                    }
+            );
 
-            // Find the event associated with the tapped marker.
+            // Handle event marker clicks.
             map.setOnMarkerClickListener(marker -> {
+
                 Event event = markerEvents.get(marker);
 
                 if (event != null) {
@@ -185,15 +198,21 @@ public class MapFragment extends Fragment {
         return view;
     }
 
+    // Load events from Firebase.
     private void loadEvents() {
 
-        eventsRef = FirebaseDatabase.getInstance(databaseUrl)
+        eventsRef = FirebaseDatabase
+                .getInstance(databaseUrl)
                 .getReference("events");
 
         eventsListener = new ValueEventListener() {
 
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+
+                if (!isAdded()) {
+                    return;
+                }
 
                 events.clear();
 
@@ -212,25 +231,36 @@ public class MapFragment extends Fragment {
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
+
+                if (isAdded()) {
+                    android.widget.Toast.makeText(
+                            requireContext(),
+                            "Could not load events: " + error.getMessage(),
+                            android.widget.Toast.LENGTH_LONG
+                    ).show();
+                }
             }
         };
 
         eventsRef.addValueEventListener(eventsListener);
     }
 
+    // Filter events using partial words.
     private void updateMarkers() {
 
-        if (map == null || search == null || categorySpinner == null) {
+        if (map == null
+                || search == null
+                || categorySpinner == null) {
             return;
         }
 
-        // Remove old markers and their event associations.
+        // Remove previous markers.
         map.clear();
         markerEvents.clear();
-        markers.clear();
         visibleEvents.clear();
 
-        String query = search.getText().toString()
+        String query = search.getText()
+                .toString()
                 .toLowerCase(Locale.ROOT)
                 .trim();
 
@@ -238,25 +268,49 @@ public class MapFragment extends Fragment {
                 ? "All categories"
                 : categorySpinner.getSelectedItem().toString();
 
+        // Split search into individual words.
+        String[] searchWords = query.isEmpty()
+                ? new String[0]
+                : query.split("\\s+");
+
         for (Event event : events) {
 
+            String title = safe(event.getTitle());
+            String eventCategory = safe(event.getCategory());
+            String venue = safe(event.getVenueName());
+            String address = safe(event.getAddress());
+            String area = safe(event.getArea());
+
+            // Check selected category.
             boolean categoryMatch =
                     category.equals("All categories")
-                            || category.equals(event.getCategory());
+                            || category.equalsIgnoreCase(eventCategory);
 
+            // Combine searchable event information.
             String searchable =
-                    (event.getTitle() + " "
-                            + event.getCategory() + " "
-                            + event.getVenueName() + " "
-                            + event.getAddress() + " "
-                            + event.getArea())
-                            .toLowerCase(Locale.ROOT);
+                    title + " "
+                            + eventCategory + " "
+                            + venue + " "
+                            + address + " "
+                            + area;
 
-            boolean searchMatch = searchable.contains(query);
+            // Every typed word must appear somewhere in the event information.
+            boolean searchMatch = true;
 
-            if (categoryMatch && searchMatch
-                    && event.getLatitude() != 0
-                    && event.getLongitude() != 0) {
+            for (String word : searchWords) {
+
+                if (!searchable.contains(word)) {
+                    searchMatch = false;
+                    break;
+                }
+            }
+
+            // Only display events with valid coordinates.
+            boolean hasCoordinates =
+                    event.getLatitude() != 0
+                            && event.getLongitude() != 0;
+
+            if (categoryMatch && searchMatch && hasCoordinates) {
 
                 visibleEvents.add(event);
 
@@ -264,34 +318,46 @@ public class MapFragment extends Fragment {
                         new MarkerOptions()
                                 .position(new LatLng(
                                         event.getLatitude(),
-                                        event.getLongitude()))
+                                        event.getLongitude()
+                                ))
                                 .title(event.getTitle())
-                                .snippet(event.getVenueName()));
+                                .snippet(event.getVenueName())
+                );
 
-                // Store the event against its marker.
                 markerEvents.put(marker, event);
-
-                markers.add(marker);
             }
         }
 
+        // Update the event preview.
         if (!visibleEvents.isEmpty()) {
 
             if (selectedEvent == null
                     || !visibleEvents.contains(selectedEvent)) {
+
                 showEventPreview(visibleEvents.get(0));
             }
 
         } else {
 
             previewTitle.setText("No matching events");
+
             previewLocation.setText(
-                    "Try another search or category.");
+                    "Try another search word or category."
+            );
 
             selectedEvent = null;
         }
     }
 
+    // Prevent null values from causing search errors.
+    private String safe(String value) {
+
+        return value == null
+                ? ""
+                : value.toLowerCase(Locale.ROOT);
+    }
+
+    // Show selected event information.
     private void showEventPreview(Event event) {
 
         selectedEvent = event;
@@ -299,9 +365,13 @@ public class MapFragment extends Fragment {
         previewTitle.setText(event.getTitle());
 
         previewLocation.setText(
-                event.getVenueName() + "\n" + event.getAddress());
+                event.getVenueName()
+                        + "\n"
+                        + event.getAddress()
+        );
     }
 
+    // Open selected event details.
     private void openSelectedEvent() {
 
         if (selectedEvent == null) {
@@ -309,7 +379,9 @@ public class MapFragment extends Fragment {
         }
 
         Intent intent = new Intent(
-                requireContext(), DetailsActivity.class);
+                requireContext(),
+                DetailsActivity.class
+        );
 
         intent.putExtra("eventId", selectedEvent.getEventId());
         intent.putExtra("title", selectedEvent.getTitle());
@@ -385,7 +457,13 @@ public class MapFragment extends Fragment {
 
         map = null;
         markerEvents.clear();
-        markers.clear();
+        visibleEvents.clear();
+
+        search = null;
+        categorySpinner = null;
+        previewTitle = null;
+        previewLocation = null;
+        detailsButton = null;
 
         super.onDestroyView();
     }

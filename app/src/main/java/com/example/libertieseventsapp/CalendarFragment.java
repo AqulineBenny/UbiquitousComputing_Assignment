@@ -8,7 +8,6 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.GridLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -23,12 +22,13 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
 public class CalendarFragment extends Fragment {
 
@@ -43,33 +43,49 @@ public class CalendarFragment extends Fragment {
     private final ArrayList<Event> selectedEvents = new ArrayList<>();
 
     private EventAdapter adapter;
-    private YearMonth currentMonth = YearMonth.now();
-    private LocalDate selectedDate = LocalDate.now();
+
+    private Calendar currentMonth;
+    private Calendar selectedDate;
 
     private DatabaseReference eventsRef;
     private ValueEventListener eventsListener;
 
     @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater,
-                             @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
+    public View onCreateView(
+            @NonNull LayoutInflater inflater,
+            @Nullable ViewGroup container,
+            @Nullable Bundle savedInstanceState) {
 
         View view = inflater.inflate(
-                R.layout.fragment_calendar, container, false);
+                R.layout.fragment_calendar,
+                container,
+                false);
 
         calendarGrid = view.findViewById(R.id.calendarGrid);
         monthTitle = view.findViewById(R.id.textCalendarMonth);
         eventList = view.findViewById(R.id.listCalendarEvents);
 
-        adapter = new EventAdapter(requireContext(), selectedEvents);
+        Calendar today = Calendar.getInstance();
+
+        currentMonth = (Calendar) today.clone();
+        currentMonth.set(Calendar.DAY_OF_MONTH, 1);
+
+        selectedDate = (Calendar) today.clone();
+
+        adapter = new EventAdapter(
+                requireContext(),
+                selectedEvents);
+
         eventList.setAdapter(adapter);
 
         eventList.setOnItemClickListener((parent, row, position, id) -> {
+
             Event event = selectedEvents.get(position);
 
             Intent intent = new Intent(
-                    requireContext(), DetailsActivity.class);
+                    requireContext(),
+                    DetailsActivity.class);
 
             intent.putExtra("eventId", event.getEventId());
             intent.putExtra("title", event.getTitle());
@@ -84,32 +100,47 @@ public class CalendarFragment extends Fragment {
             startActivity(intent);
         });
 
-        view.findViewById(R.id.buttonPreviousMonth).setOnClickListener(v -> {
-            currentMonth = currentMonth.minusMonths(1);
-            drawCalendar();
-        });
+        view.findViewById(R.id.buttonPreviousMonth)
+                .setOnClickListener(v -> {
 
-        view.findViewById(R.id.buttonNextMonth).setOnClickListener(v -> {
-            currentMonth = currentMonth.plusMonths(1);
-            drawCalendar();
-        });
+                    currentMonth.add(Calendar.MONTH, -1);
+
+                    selectedDate = (Calendar) currentMonth.clone();
+
+                    drawCalendar();
+                });
+
+        view.findViewById(R.id.buttonNextMonth)
+                .setOnClickListener(v -> {
+
+                    currentMonth.add(Calendar.MONTH, 1);
+
+                    selectedDate = (Calendar) currentMonth.clone();
+
+                    drawCalendar();
+                });
 
         loadEvents();
+
         drawCalendar();
 
         return view;
     }
 
     private void loadEvents() {
+
         eventsRef = FirebaseDatabase.getInstance(databaseUrl)
                 .getReference("events");
 
         eventsListener = new ValueEventListener() {
+
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+
                 allEvents.clear();
 
                 for (DataSnapshot child : snapshot.getChildren()) {
+
                     Event event = child.getValue(Event.class);
 
                     if (event != null) {
@@ -118,52 +149,78 @@ public class CalendarFragment extends Fragment {
                 }
 
                 drawCalendar();
-                showSelectedDateEvents();
             }
 
             @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
+            public void onCancelled(@NonNull DatabaseError error) {
+            }
         };
 
         eventsRef.addValueEventListener(eventsListener);
     }
 
     private void drawCalendar() {
-        if (calendarGrid == null) return;
+
+        if (calendarGrid == null) {
+            return;
+        }
 
         calendarGrid.removeAllViews();
 
-        monthTitle.setText(currentMonth.format(
-                DateTimeFormatter.ofPattern("MMMM yyyy")));
+        SimpleDateFormat monthFormat =
+                new SimpleDateFormat("MMMM yyyy", Locale.getDefault());
 
-        String[] weekdays = {"M", "T", "W", "T", "F", "S", "S"};
+        monthTitle.setText(monthFormat.format(currentMonth.getTime()));
 
+        String[] weekdays = {
+                "M", "T", "W", "T", "F", "S", "S"
+        };
+
+        // Add weekday headings.
         for (String day : weekdays) {
+
             TextView heading = new TextView(requireContext());
+
             heading.setText(day);
             heading.setGravity(Gravity.CENTER);
             heading.setTextColor(Color.GRAY);
             heading.setTypeface(null, Typeface.BOLD);
 
-            GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+            GridLayout.LayoutParams params =
+                    new GridLayout.LayoutParams();
+
             params.width = 0;
             params.height = 42;
+
             params.columnSpec = GridLayout.spec(
                     GridLayout.UNDEFINED, 1f);
 
             calendarGrid.addView(heading, params);
         }
 
-        LocalDate firstDay = currentMonth.atDay(1);
-        int startingColumn = firstDay.getDayOfWeek().getValue() - 1;
-        int daysInMonth = currentMonth.lengthOfMonth();
+        Calendar firstDay = (Calendar) currentMonth.clone();
 
+        firstDay.set(Calendar.DAY_OF_MONTH, 1);
+
+        // Convert Sunday-first Calendar numbering to Monday-first.
+        int startingColumn =
+                (firstDay.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+
+        int daysInMonth =
+                currentMonth.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+        // Empty cells before the first day.
         for (int i = 0; i < startingColumn; i++) {
             addCalendarCell("", null, false);
         }
 
+        // Add all days in the month.
         for (int day = 1; day <= daysInMonth; day++) {
-            LocalDate date = currentMonth.atDay(day);
+
+            Calendar date = (Calendar) currentMonth.clone();
+
+            date.set(Calendar.DAY_OF_MONTH, day);
+
             boolean hasEvents = hasEventOnDate(date);
 
             addCalendarCell(
@@ -176,46 +233,67 @@ public class CalendarFragment extends Fragment {
     }
 
     private void addCalendarCell(
-            String text, LocalDate date, boolean hasEvents) {
+            String text,
+            Calendar date,
+            boolean hasEvents) {
 
         TextView cell = new TextView(requireContext());
+
         cell.setText(text);
         cell.setGravity(Gravity.CENTER);
         cell.setTextSize(15);
         cell.setTextColor(Color.rgb(35, 45, 39));
 
-        GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+        GridLayout.LayoutParams params =
+                new GridLayout.LayoutParams();
+
         params.width = 0;
         params.height = 48;
+
         params.columnSpec = GridLayout.spec(
                 GridLayout.UNDEFINED, 1f);
 
         if (date != null) {
-            if (date.equals(selectedDate)) {
-                cell.setBackgroundColor(Color.rgb(71, 123, 104));
+
+            if (isSameDate(date, selectedDate)) {
+
+                cell.setBackgroundColor(
+                        Color.rgb(71, 123, 104));
+
                 cell.setTextColor(Color.WHITE);
+
             } else if (hasEvents) {
-                cell.setBackgroundColor(Color.rgb(222, 239, 229));
+
+                cell.setBackgroundColor(
+                        Color.rgb(222, 239, 229));
             }
 
             cell.setOnClickListener(v -> {
-                selectedDate = date;
+
+                selectedDate = (Calendar) date.clone();
+
                 drawCalendar();
             });
         }
 
         calendarGrid.addView(cell, params);
 
-        if (hasEvents && date != null && !date.equals(selectedDate)) {
+        if (hasEvents && date != null
+                && !isSameDate(date, selectedDate)) {
+
             cell.setTypeface(null, Typeface.BOLD);
         }
     }
 
-    private boolean hasEventOnDate(LocalDate date) {
-        for (Event event : allEvents) {
-            LocalDate eventDate = getEventDate(event);
+    private boolean hasEventOnDate(Calendar date) {
 
-            if (date.equals(eventDate)) {
+        for (Event event : allEvents) {
+
+            Calendar eventDate = getEventDate(event);
+
+            if (eventDate != null
+                    && isSameDate(date, eventDate)) {
+
                 return true;
             }
         }
@@ -223,36 +301,119 @@ public class CalendarFragment extends Fragment {
         return false;
     }
 
-    private LocalDate getEventDate(Event event) {
-        try {
-            return Instant.parse(event.getStart())
-                    .atZone(ZoneId.systemDefault())
-                    .toLocalDate();
-        } catch (Exception e) {
+    // Supports date-only and ISO date/time formats.
+    private Calendar getEventDate(Event event) {
+
+        if (event == null || event.getStart() == null) {
             return null;
         }
+
+        String start = event.getStart().trim();
+
+        if (start.isEmpty()) {
+            return null;
+        }
+
+        String[] patterns = {
+                "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+                "yyyy-MM-dd'T'HH:mm:ssXXX",
+                "yyyy-MM-dd'T'HH:mmXXX",
+                "yyyy-MM-dd'T'HH:mm:ssX",
+                "yyyy-MM-dd'T'HH:mmX",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "yyyy-MM-dd'T'HH:mm'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss",
+                "yyyy-MM-dd'T'HH:mm",
+                "yyyy-MM-dd"
+        };
+
+        for (String pattern : patterns) {
+
+            try {
+
+                SimpleDateFormat format =
+                        new SimpleDateFormat(pattern, Locale.US);
+
+                format.setLenient(false);
+
+                if (pattern.contains("'Z'")) {
+                    format.setTimeZone(TimeZone.getTimeZone("UTC"));
+                }
+
+                ParsePosition position = new ParsePosition(0);
+
+                Date parsedDate = format.parse(start, position);
+
+                if (parsedDate != null
+                        && position.getIndex() == start.length()) {
+
+                    Calendar result = Calendar.getInstance();
+
+                    result.setTime(parsedDate);
+
+                    return result;
+                }
+
+            } catch (Exception e) {
+                // Try the next supported date format.
+            }
+        }
+
+        return null;
+    }
+
+    private boolean isSameDate(Calendar first, Calendar second) {
+
+        if (first == null || second == null) {
+            return false;
+        }
+
+        return first.get(Calendar.YEAR)
+                == second.get(Calendar.YEAR)
+
+                && first.get(Calendar.MONTH)
+                == second.get(Calendar.MONTH)
+
+                && first.get(Calendar.DAY_OF_MONTH)
+                == second.get(Calendar.DAY_OF_MONTH);
     }
 
     private void showSelectedDateEvents() {
-        if (selectedDate == null || adapter == null) return;
+
+        if (selectedDate == null || adapter == null) {
+            return;
+        }
 
         selectedEvents.clear();
 
         for (Event event : allEvents) {
-            if (selectedDate.equals(getEventDate(event))) {
+
+            Calendar eventDate = getEventDate(event);
+
+            if (eventDate != null
+                    && isSameDate(selectedDate, eventDate)) {
+
                 selectedEvents.add(event);
             }
         }
 
         adapter.notifyDataSetChanged();
+
         setListHeight();
     }
 
     private void setListHeight() {
+
+        if (adapter == null || eventList == null) {
+            return;
+        }
+
         int totalHeight = 0;
 
         for (int i = 0; i < adapter.getCount(); i++) {
+
             View item = adapter.getView(i, null, eventList);
+
             item.measure(
                     View.MeasureSpec.makeMeasureSpec(
                             eventList.getWidth(),
@@ -262,7 +423,9 @@ public class CalendarFragment extends Fragment {
             totalHeight += item.getMeasuredHeight();
         }
 
-        ViewGroup.LayoutParams params = eventList.getLayoutParams();
+        ViewGroup.LayoutParams params =
+                eventList.getLayoutParams();
+
         params.height = totalHeight
                 + eventList.getDividerHeight()
                 * Math.max(0, adapter.getCount() - 1);
@@ -272,9 +435,15 @@ public class CalendarFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+
         if (eventsRef != null && eventsListener != null) {
             eventsRef.removeEventListener(eventsListener);
         }
+
+        calendarGrid = null;
+        monthTitle = null;
+        eventList = null;
+        adapter = null;
 
         super.onDestroyView();
     }

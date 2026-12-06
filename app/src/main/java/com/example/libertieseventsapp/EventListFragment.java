@@ -3,14 +3,12 @@ package com.example.libertieseventsapp;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,19 +21,16 @@ import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
-import java.util.List;
 
 public class EventListFragment extends Fragment {
 
     private String screenTitle;
     private ListView listEvents;
-    private EditText editSearch;
     private EventAdapter adapter;
 
     private final ArrayList<Event> allEvents = new ArrayList<>();
-    private final ArrayList<Event> displayedEvents = new ArrayList<>();
-
     private DatabaseReference eventsRef;
+    private ValueEventListener eventsListener;
 
     public EventListFragment() {
         this("Community Events");
@@ -59,16 +54,11 @@ public class EventListFragment extends Fragment {
         );
 
         TextView title = view.findViewById(R.id.textScreenTitle);
-        editSearch = view.findViewById(R.id.editSearch);
         listEvents = view.findViewById(R.id.listEvents);
 
         title.setText(screenTitle);
 
-        adapter = new EventAdapter(
-                requireContext(),
-                displayedEvents
-        );
-
+        adapter = new EventAdapter(requireContext(), allEvents);
         listEvents.setAdapter(adapter);
 
         eventsRef = FirebaseDatabase
@@ -77,33 +67,16 @@ public class EventListFragment extends Fragment {
 
         listEvents.setOnItemClickListener((parent, row, position, id) -> {
 
-            if (position >= displayedEvents.size()) {
+            if (position >= allEvents.size()) {
                 return;
             }
 
-            Event event = displayedEvents.get(position);
+            Event event = allEvents.get(position);
 
             if ("Event Locations".equals(screenTitle)) {
                 openMap(event);
             } else {
                 openDetails(event);
-            }
-        });
-
-        editSearch.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(
-                    CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(
-                    CharSequence s, int start, int before, int count) {
-                filterEvents(s.toString());
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
             }
         });
 
@@ -114,7 +87,7 @@ public class EventListFragment extends Fragment {
 
     private void loadEvents() {
 
-        eventsRef.addValueEventListener(new ValueEventListener() {
+        eventsListener = new ValueEventListener() {
 
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -134,49 +107,25 @@ public class EventListFragment extends Fragment {
                     }
                 }
 
-                filterEvents(editSearch.getText().toString());
+                if (adapter != null) {
+                    adapter.notifyDataSetChanged();
+                }
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) {
+
                 if (isAdded()) {
-                    android.widget.Toast.makeText(
+                    Toast.makeText(
                             requireContext(),
                             "Could not load events: " + error.getMessage(),
-                            android.widget.Toast.LENGTH_LONG
+                            Toast.LENGTH_LONG
                     ).show();
                 }
             }
-        });
-    }
+        };
 
-    private void filterEvents(String searchText) {
-
-        displayedEvents.clear();
-
-        String search = searchText.toLowerCase().trim();
-
-        for (Event event : allEvents) {
-
-            String title = safe(event.getTitle());
-            String category = safe(event.getCategory());
-            String venue = safe(event.getVenueName());
-            String address = safe(event.getAddress());
-
-            if (title.contains(search)
-                    || category.contains(search)
-                    || venue.contains(search)
-                    || address.contains(search)) {
-
-                displayedEvents.add(event);
-            }
-        }
-
-        adapter.notifyDataSetChanged();
-    }
-
-    private String safe(String value) {
-        return value == null ? "" : value.toLowerCase();
+        eventsRef.addValueEventListener(eventsListener);
     }
 
     private void openDetails(Event event) {
@@ -210,7 +159,19 @@ public class EventListFragment extends Fragment {
         );
 
         Intent intent = new Intent(Intent.ACTION_VIEW, location);
-
         startActivity(intent);
+    }
+
+    @Override
+    public void onDestroyView() {
+
+        if (eventsRef != null && eventsListener != null) {
+            eventsRef.removeEventListener(eventsListener);
+        }
+
+        listEvents = null;
+        adapter = null;
+
+        super.onDestroyView();
     }
 }
