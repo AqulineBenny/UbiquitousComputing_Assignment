@@ -1,4 +1,3 @@
-
 package com.example.libertieseventsapp;
 
 import android.content.Intent;
@@ -33,8 +32,8 @@ public class EventListFragment extends Fragment {
     private EditText editSearch;
     private EventAdapter adapter;
 
-    private final List<Event> allEvents = new ArrayList<>();
-    private final List<Event> displayedEvents = new ArrayList<>();
+    private final ArrayList<Event> allEvents = new ArrayList<>();
+    private final ArrayList<Event> displayedEvents = new ArrayList<>();
 
     private DatabaseReference eventsRef;
 

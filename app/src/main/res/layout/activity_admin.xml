@@ -1,6 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Admin Dashboard"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:paddingBottom="20dp" />
+
+        <Button
+            android:id="@+id/buttonAddEvent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Add Community Event" />
+
+        <Button
+            android:id="@+id/buttonAddService"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Add Community Service"
+            android:layout_marginTop="10dp" />
+
+        <Button
+            android:id="@+id/buttonCreateSurvey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Create Community Survey"
+            android:layout_marginTop="10dp" />
+
+        <Button
+            android:id="@+id/buttonImportEvents"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Import Supplied Events Dataset"
+            android:layout_marginTop="10dp" />
+
+    </LinearLayout>
+</ScrollView>
