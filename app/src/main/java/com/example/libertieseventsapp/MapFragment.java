@@ -1,18 +1,25 @@
-
 package com.example.libertieseventsapp;
 
+import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -34,10 +41,13 @@ import org.maplibre.android.camera.CameraUpdateFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 public class MapFragment extends Fragment {
+
+    private static final int LOCATION_PERMISSION_REQUEST = 101;
 
     private final String databaseUrl =
             "https://libertieseventsapp-default-rtdb.europe-west1.firebasedatabase.app";
@@ -55,12 +65,21 @@ public class MapFragment extends Fragment {
 
     private EditText search;
     private Spinner categorySpinner;
+    private Spinner radiusSpinner;
 
     private TextView previewTitle;
     private TextView previewLocation;
+
     private Button detailsButton;
+    private Button nearMeButton;
 
     private Event selectedEvent;
+
+    private LocationManager locationManager;
+    private Location currentLocation;
+    private LocationListener locationListener;
+
+    private boolean nearMeEnabled = false;
 
     private final String[] categories = {
             "All categories",
@@ -72,6 +91,13 @@ public class MapFragment extends Fragment {
             "Family & Youth",
             "Advice & Support",
             "Social & Integration"
+    };
+
+    private final String[] distances = {
+            "All distances",
+            "Within 1 km",
+            "Within 5 km",
+            "Within 10 km"
     };
 
     @Nullable
@@ -90,32 +116,49 @@ public class MapFragment extends Fragment {
         );
 
         mapView = view.findViewById(R.id.mapView);
+
         search = view.findViewById(R.id.editMapSearch);
         categorySpinner = view.findViewById(R.id.spinnerMapCategory);
+        radiusSpinner = view.findViewById(R.id.spinnerMapRadius);
 
         previewTitle = view.findViewById(R.id.textMapEventTitle);
         previewLocation = view.findViewById(R.id.textMapEventLocation);
-        detailsButton = view.findViewById(R.id.buttonMapEventDetails);
 
-        // Set up category dropdown.
-        ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
+        detailsButton = view.findViewById(R.id.buttonMapEventDetails);
+        nearMeButton = view.findViewById(R.id.buttonMapNearMe);
+
+        locationManager = (LocationManager)
+                requireContext().getSystemService(Context.LOCATION_SERVICE);
+
+        ArrayAdapter<String> categoryAdapter = new ArrayAdapter<>(
                 requireContext(),
                 android.R.layout.simple_spinner_item,
                 categories
         );
 
-        spinnerAdapter.setDropDownViewResource(
+        categoryAdapter.setDropDownViewResource(
                 android.R.layout.simple_spinner_dropdown_item
         );
 
-        categorySpinner.setAdapter(spinnerAdapter);
+        categorySpinner.setAdapter(categoryAdapter);
+
+        ArrayAdapter<String> radiusAdapter = new ArrayAdapter<>(
+                requireContext(),
+                android.R.layout.simple_spinner_item,
+                distances
+        );
+
+        radiusAdapter.setDropDownViewResource(
+                android.R.layout.simple_spinner_dropdown_item
+        );
+
+        radiusSpinner.setAdapter(radiusAdapter);
 
         categorySpinner.setOnItemSelectedListener(
-                new android.widget.AdapterView.OnItemSelectedListener() {
-
+                new AdapterView.OnItemSelectedListener() {
                     @Override
                     public void onItemSelected(
-                            android.widget.AdapterView<?> parent,
+                            AdapterView<?> parent,
                             View row,
                             int position,
                             long id) {
@@ -124,15 +167,30 @@ public class MapFragment extends Fragment {
                     }
 
                     @Override
-                    public void onNothingSelected(
-                            android.widget.AdapterView<?> parent) {
+                    public void onNothingSelected(AdapterView<?> parent) {
                     }
                 }
         );
 
-        // Search updates the map as the user types.
-        search.addTextChangedListener(new TextWatcher() {
+        radiusSpinner.setOnItemSelectedListener(
+                new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(
+                            AdapterView<?> parent,
+                            View row,
+                            int position,
+                            long id) {
 
+                        updateMarkers();
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
+                }
+        );
+
+        search.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(
                     CharSequence s,
@@ -158,6 +216,8 @@ public class MapFragment extends Fragment {
 
         detailsButton.setOnClickListener(v -> openSelectedEvent());
 
+        nearMeButton.setOnClickListener(v -> toggleNearMe());
+
         mapView.onCreate(savedInstanceState);
 
         mapView.getMapAsync(mapLibreMap -> {
@@ -179,7 +239,6 @@ public class MapFragment extends Fragment {
                     }
             );
 
-            // Handle event marker clicks.
             map.setOnMarkerClickListener(marker -> {
 
                 Event event = markerEvents.get(marker);
@@ -198,7 +257,6 @@ public class MapFragment extends Fragment {
         return view;
     }
 
-    // Load events from Firebase.
     private void loadEvents() {
 
         eventsRef = FirebaseDatabase
@@ -221,6 +279,12 @@ public class MapFragment extends Fragment {
                     Event event = child.getValue(Event.class);
 
                     if (event != null) {
+
+                        // Use the Firebase key if eventId was not saved.
+                        if (event.getEventId() == null) {
+                            event.setEventId(child.getKey());
+                        }
+
                         events.add(event);
                     }
                 }
@@ -233,10 +297,10 @@ public class MapFragment extends Fragment {
             public void onCancelled(@NonNull DatabaseError error) {
 
                 if (isAdded()) {
-                    android.widget.Toast.makeText(
+                    Toast.makeText(
                             requireContext(),
                             "Could not load events: " + error.getMessage(),
-                            android.widget.Toast.LENGTH_LONG
+                            Toast.LENGTH_LONG
                     ).show();
                 }
             }
@@ -245,17 +309,277 @@ public class MapFragment extends Fragment {
         eventsRef.addValueEventListener(eventsListener);
     }
 
-    // Filter events using partial words.
+    // Turn the near-me filter on or off.
+    private void toggleNearMe() {
+
+        if (nearMeEnabled) {
+
+            nearMeEnabled = false;
+            nearMeButton.setText("Near me");
+
+            updateMarkers();
+
+            Toast.makeText(
+                    requireContext(),
+                    "Showing events at all distances.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+        nearMeEnabled = true;
+        nearMeButton.setText("Show all");
+
+        requestCurrentLocation();
+    }
+
+    // Request location permission if it has not already been granted.
+    private void requestCurrentLocation() {
+
+        if (getContext() == null) {
+            return;
+        }
+
+        boolean finePermission =
+                requireContext().checkSelfPermission(
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        boolean coarsePermission =
+                requireContext().checkSelfPermission(
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        if (!finePermission && !coarsePermission) {
+
+            requestPermissions(
+                    new String[]{
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                    },
+                    LOCATION_PERMISSION_REQUEST
+            );
+
+            return;
+        }
+
+        getDeviceLocation();
+    }
+
+    // Get the device's last known location and request location updates.
+    private void getDeviceLocation() {
+
+        if (locationManager == null || getContext() == null) {
+            return;
+        }
+
+        boolean finePermission =
+                requireContext().checkSelfPermission(
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        boolean coarsePermission =
+                requireContext().checkSelfPermission(
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        if (!finePermission && !coarsePermission) {
+            return;
+        }
+
+        try {
+
+            List<String> providers = locationManager.getProviders(true);
+
+            Location bestLocation = null;
+
+            for (String provider : providers) {
+
+                Location lastKnown =
+                        locationManager.getLastKnownLocation(provider);
+
+                if (lastKnown != null) {
+
+                    if (bestLocation == null
+                            || lastKnown.getTime() > bestLocation.getTime()) {
+
+                        bestLocation = lastKnown;
+                    }
+                }
+            }
+
+            if (bestLocation != null) {
+                updateCurrentLocation(bestLocation);
+            } else {
+                previewTitle.setText("Finding your location...");
+                previewLocation.setText(
+                        "Please wait while your device finds your location."
+                );
+            }
+
+            startLocationUpdates(providers);
+
+        } catch (SecurityException e) {
+
+            Toast.makeText(
+                    requireContext(),
+                    "Location permission is required for near-me filtering.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private void startLocationUpdates(List<String> providers) {
+
+        if (locationManager == null || getContext() == null) {
+            return;
+        }
+
+        boolean finePermission =
+                requireContext().checkSelfPermission(
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        boolean coarsePermission =
+                requireContext().checkSelfPermission(
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+        if (!finePermission && !coarsePermission) {
+            return;
+        }
+
+        locationListener = new LocationListener() {
+
+            @Override
+            public void onLocationChanged(@NonNull Location location) {
+                updateCurrentLocation(location);
+            }
+
+            @Override
+            public void onProviderEnabled(@NonNull String provider) {
+            }
+
+            @Override
+            public void onProviderDisabled(@NonNull String provider) {
+            }
+        };
+
+        try {
+
+            for (String provider : providers) {
+
+                locationManager.requestLocationUpdates(
+                        provider,
+                        10000,
+                        10,
+                        locationListener
+                );
+            }
+
+        } catch (SecurityException e) {
+
+            Toast.makeText(
+                    requireContext(),
+                    "Unable to access device location.",
+                    Toast.LENGTH_SHORT
+            ).show();
+        }
+    }
+
+    private void updateCurrentLocation(Location location) {
+
+        currentLocation = location;
+
+        if (map != null) {
+
+            map.animateCamera(
+                    CameraUpdateFactory.newLatLngZoom(
+                            new LatLng(
+                                    location.getLatitude(),
+                                    location.getLongitude()
+                            ),
+                            12.0
+                    )
+            );
+        }
+
+        updateMarkers();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            @NonNull String[] permissions,
+            @NonNull int[] grantResults) {
+
+        super.onRequestPermissionsResult(
+                requestCode,
+                permissions,
+                grantResults
+        );
+
+        if (requestCode == LOCATION_PERMISSION_REQUEST) {
+
+            boolean granted = false;
+
+            for (int result : grantResults) {
+
+                if (result == PackageManager.PERMISSION_GRANTED) {
+                    granted = true;
+                    break;
+                }
+            }
+
+            if (granted) {
+                getDeviceLocation();
+            } else {
+
+                nearMeEnabled = false;
+                nearMeButton.setText("Near me");
+
+                Toast.makeText(
+                        requireContext(),
+                        "Location permission was denied. Near-me filtering is unavailable.",
+                        Toast.LENGTH_LONG
+                ).show();
+
+                updateMarkers();
+            }
+        }
+    }
+
+    private double getSelectedRadiusKm() {
+
+        int position = radiusSpinner.getSelectedItemPosition();
+
+        if (position == 1) {
+            return 1.0;
+        }
+
+        if (position == 2) {
+            return 5.0;
+        }
+
+        if (position == 3) {
+            return 10.0;
+        }
+
+        return 0;
+    }
+
     private void updateMarkers() {
 
         if (map == null
                 || search == null
-                || categorySpinner == null) {
+                || categorySpinner == null
+                || radiusSpinner == null) {
             return;
         }
 
-        // Remove previous markers.
         map.clear();
+
         markerEvents.clear();
         visibleEvents.clear();
 
@@ -268,10 +592,11 @@ public class MapFragment extends Fragment {
                 ? "All categories"
                 : categorySpinner.getSelectedItem().toString();
 
-        // Split search into individual words.
         String[] searchWords = query.isEmpty()
                 ? new String[0]
                 : query.split("\\s+");
+
+        double radiusKm = getSelectedRadiusKm();
 
         for (Event event : events) {
 
@@ -281,12 +606,10 @@ public class MapFragment extends Fragment {
             String address = safe(event.getAddress());
             String area = safe(event.getArea());
 
-            // Check selected category.
             boolean categoryMatch =
                     category.equals("All categories")
                             || category.equalsIgnoreCase(eventCategory);
 
-            // Combine searchable event information.
             String searchable =
                     title + " "
                             + eventCategory + " "
@@ -294,7 +617,6 @@ public class MapFragment extends Fragment {
                             + address + " "
                             + area;
 
-            // Every typed word must appear somewhere in the event information.
             boolean searchMatch = true;
 
             for (String word : searchWords) {
@@ -305,12 +627,35 @@ public class MapFragment extends Fragment {
                 }
             }
 
-            // Only display events with valid coordinates.
             boolean hasCoordinates =
                     event.getLatitude() != 0
                             && event.getLongitude() != 0;
 
-            if (categoryMatch && searchMatch && hasCoordinates) {
+            boolean distanceMatch = true;
+
+            if (nearMeEnabled
+                    && currentLocation != null
+                    && radiusKm > 0) {
+
+                float[] distanceResult = new float[1];
+
+                Location.distanceBetween(
+                        currentLocation.getLatitude(),
+                        currentLocation.getLongitude(),
+                        event.getLatitude(),
+                        event.getLongitude(),
+                        distanceResult
+                );
+
+                double distanceKm = distanceResult[0] / 1000.0;
+
+                distanceMatch = distanceKm <= radiusKm;
+            }
+
+            if (categoryMatch
+                    && searchMatch
+                    && hasCoordinates
+                    && distanceMatch) {
 
                 visibleEvents.add(event);
 
@@ -328,7 +673,19 @@ public class MapFragment extends Fragment {
             }
         }
 
-        // Update the event preview.
+        // Add a separate marker for the device's location.
+        if (currentLocation != null) {
+
+            map.addMarker(
+                    new MarkerOptions()
+                            .position(new LatLng(
+                                    currentLocation.getLatitude(),
+                                    currentLocation.getLongitude()
+                            ))
+                            .title("Your location")
+            );
+        }
+
         if (!visibleEvents.isEmpty()) {
 
             if (selectedEvent == null
@@ -341,15 +698,31 @@ public class MapFragment extends Fragment {
 
             previewTitle.setText("No matching events");
 
-            previewLocation.setText(
-                    "Try another search word or category."
-            );
+            if (nearMeEnabled && currentLocation == null) {
+
+                previewLocation.setText(
+                        "Waiting for your location. Check that location is enabled on your device."
+                );
+
+            } else if (nearMeEnabled && radiusKm > 0) {
+
+                previewLocation.setText(
+                        "No events found within "
+                                + radiusKm
+                                + " km. Try a larger distance."
+                );
+
+            } else {
+
+                previewLocation.setText(
+                        "Try another search word or category."
+                );
+            }
 
             selectedEvent = null;
         }
     }
 
-    // Prevent null values from causing search errors.
     private String safe(String value) {
 
         return value == null
@@ -357,21 +730,21 @@ public class MapFragment extends Fragment {
                 : value.toLowerCase(Locale.ROOT);
     }
 
-    // Show selected event information.
     private void showEventPreview(Event event) {
 
         selectedEvent = event;
 
-        previewTitle.setText(event.getTitle());
+        previewTitle.setText(
+                event.getTitle() == null ? "Event" : event.getTitle()
+        );
 
         previewLocation.setText(
-                event.getVenueName()
+                (event.getVenueName() == null ? "" : event.getVenueName())
                         + "\n"
-                        + event.getAddress()
+                        + (event.getAddress() == null ? "" : event.getAddress())
         );
     }
 
-    // Open selected event details.
     private void openSelectedEvent() {
 
         if (selectedEvent == null) {
@@ -390,6 +763,7 @@ public class MapFragment extends Fragment {
         intent.putExtra("venueName", selectedEvent.getVenueName());
         intent.putExtra("address", selectedEvent.getAddress());
         intent.putExtra("start", selectedEvent.getStart());
+        intent.putExtra("area", selectedEvent.getArea());
         intent.putExtra("latitude", selectedEvent.getLatitude());
         intent.putExtra("longitude", selectedEvent.getLongitude());
 
@@ -427,6 +801,11 @@ public class MapFragment extends Fragment {
     @Override
     public void onStop() {
 
+        if (locationManager != null && locationListener != null) {
+            locationManager.removeUpdates(locationListener);
+            locationListener = null;
+        }
+
         if (mapView != null) {
             mapView.onStop();
         }
@@ -456,14 +835,19 @@ public class MapFragment extends Fragment {
         }
 
         map = null;
+
         markerEvents.clear();
         visibleEvents.clear();
 
         search = null;
         categorySpinner = null;
+        radiusSpinner = null;
+
         previewTitle = null;
         previewLocation = null;
+
         detailsButton = null;
+        nearMeButton = null;
 
         super.onDestroyView();
     }

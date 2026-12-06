@@ -1,7 +1,10 @@
 package com.example.libertieseventsapp;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.TextView;
@@ -22,6 +25,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class DetailsActivity extends AppCompatActivity {
+
+    private final String databaseUrl =
+            "https://libertieseventsapp-default-rtdb.europe-west1.firebasedatabase.app";
+
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 102;
 
     private String eventId;
     private String title;
@@ -66,17 +74,34 @@ public class DetailsActivity extends AppCompatActivity {
         longitude = intent.getDoubleExtra("longitude", 0);
 
         titleView.setText(title == null ? "Event" : title);
-        categoryView.setText("Category: " + category);
-        descriptionView.setText(description);
-        dateView.setText("Date and time: " + start);
-        locationView.setText("Location: " + venueName + "\n" + address);
+
+        categoryView.setText(
+                "Category: " + (category == null ? "" : category)
+        );
+
+        descriptionView.setText(
+                description == null ? "" : description
+        );
+
+        dateView.setText(
+                "Date and time: " + (start == null ? "" : start)
+        );
+
+        locationView.setText(
+                "Location: "
+                        + (venueName == null ? "" : venueName)
+                        + "\n"
+                        + (address == null ? "" : address)
+        );
+
+        requestNotificationPermission();
 
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 
         if (user != null && eventId != null) {
 
             subscriptionRef = FirebaseDatabase
-                    .getInstance("https://libertieseventsapp-default-rtdb.europe-west1.firebasedatabase.app")
+                    .getInstance(databaseUrl)
                     .getReference("subscriptions")
                     .child(user.getUid())
                     .child(eventId);
@@ -87,6 +112,24 @@ public class DetailsActivity extends AppCompatActivity {
         subscribeButton.setOnClickListener(v -> toggleSubscription());
 
         mapButton.setOnClickListener(v -> openMap());
+    }
+
+    private void requestNotificationPermission() {
+
+        if (Build.VERSION.SDK_INT >= 33) {
+
+            if (checkSelfPermission(
+                    Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED) {
+
+                requestPermissions(
+                        new String[]{
+                                Manifest.permission.POST_NOTIFICATIONS
+                        },
+                        NOTIFICATION_PERMISSION_REQUEST
+                );
+            }
+        }
     }
 
     private void checkSubscription() {
@@ -106,6 +149,7 @@ public class DetailsActivity extends AppCompatActivity {
 
                     @Override
                     public void onCancelled(@NonNull DatabaseError error) {
+
                         Toast.makeText(
                                 DetailsActivity.this,
                                 "Could not check subscription.",
@@ -121,11 +165,13 @@ public class DetailsActivity extends AppCompatActivity {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
 
         if (user == null || eventId == null || subscriptionRef == null) {
+
             Toast.makeText(
                     this,
                     "Please log in to subscribe.",
                     Toast.LENGTH_SHORT
             ).show();
+
             return;
         }
 
@@ -135,11 +181,18 @@ public class DetailsActivity extends AppCompatActivity {
 
                 subscriptionRef.removeValue()
                         .addOnSuccessListener(unused -> {
+
+                            EventReminderScheduler.cancelReminder(
+                                    this,
+                                    eventId
+                            );
+
                             subscribeButton.setText("Subscribe to Event");
+
                             Toast.makeText(
                                     this,
-                                    "You have unsubscribed.",
-                                    Toast.LENGTH_SHORT
+                                    "You have unsubscribed and the reminder was cancelled.",
+                                    Toast.LENGTH_LONG
                             ).show();
                         });
 
@@ -149,19 +202,50 @@ public class DetailsActivity extends AppCompatActivity {
 
                 subscription.put("eventId", eventId);
                 subscription.put("eventTitle", title);
-                subscription.put("subscribedAt",
-                        com.google.firebase.database.ServerValue.TIMESTAMP);
+                subscription.put(
+                        "subscribedAt",
+                        com.google.firebase.database.ServerValue.TIMESTAMP
+                );
 
                 subscriptionRef.setValue(subscription)
                         .addOnSuccessListener(unused -> {
+
+                            boolean reminderScheduled =
+                                    EventReminderScheduler.scheduleReminder(
+                                            this,
+                                            eventId,
+                                            title,
+                                            start
+                                    );
+
                             subscribeButton.setText("Unsubscribe from Event");
-                            Toast.makeText(
-                                    this,
-                                    "You are subscribed to this event.",
-                                    Toast.LENGTH_LONG
-                            ).show();
+
+                            if (reminderScheduled) {
+
+                                Toast.makeText(
+                                        this,
+                                        "You are subscribed. Your event reminder has been scheduled.",
+                                        Toast.LENGTH_LONG
+                                ).show();
+
+                            } else {
+
+                                Toast.makeText(
+                                        this,
+                                        "You are subscribed, but a reminder could not be scheduled. Check the event date and time.",
+                                        Toast.LENGTH_LONG
+                                ).show();
+                            }
                         });
             }
+
+        }).addOnFailureListener(error -> {
+
+            Toast.makeText(
+                    this,
+                    "Subscription failed: " + error.getMessage(),
+                    Toast.LENGTH_LONG
+            ).show();
         });
     }
 

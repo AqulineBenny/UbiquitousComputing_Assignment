@@ -9,7 +9,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Search and category filters -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -34,9 +33,31 @@
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_search" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Spinner
+                android:id="@+id/spinnerMapRadius"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_search" />
+
+            <Button
+                android:id="@+id/buttonMapNearMe"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp"
+                android:text="Near me"
+                android:textAllCaps="false" />
+
+        </LinearLayout>
+
     </LinearLayout>
 
-    <!-- Selected event preview -->
     <LinearLayout
         android:id="@+id/mapEventPreview"
         android:layout_width="match_parent"

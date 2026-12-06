@@ -202,7 +202,6 @@ public class CalendarFragment extends Fragment {
 
         firstDay.set(Calendar.DAY_OF_MONTH, 1);
 
-        // Convert Sunday-first Calendar numbering to Monday-first.
         int startingColumn =
                 (firstDay.get(Calendar.DAY_OF_WEEK) + 5) % 7;
 
@@ -301,7 +300,6 @@ public class CalendarFragment extends Fragment {
         return false;
     }
 
-    // Supports date-only and ISO date/time formats.
     private Calendar getEventDate(Event event) {
 
         if (event == null || event.getStart() == null) {
@@ -355,7 +353,7 @@ public class CalendarFragment extends Fragment {
                 }
 
             } catch (Exception e) {
-                // Try the next supported date format.
+
             }
         }
 

@@ -1,4 +1,3 @@
-
 package com.example.libertieseventsapp;
 
 import android.app.AlertDialog;
